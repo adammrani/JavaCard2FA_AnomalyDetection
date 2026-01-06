@@ -12,10 +12,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import java.util.Scanner;
 
-/**
- * Application principale - Interface d'accueil pour le système de contrôle d'accès.
- * Permet de tester les fonctionnalités complètes du système 2FA.
- */
+
 public class BadgeAccessControlApp {
     private static final Logger logger = LogManager.getLogger(BadgeAccessControlApp.class);
     private static final Scanner scanner = new Scanner(System.in);
@@ -68,10 +65,21 @@ public class BadgeAccessControlApp {
             String demoUserId = "USER001";
             String demoPin = "1234";
             
-            // Générer une clé privée de 128 bits
-            byte[] privateKey = CryptographyUtils.generateKey();
+            // --- CORRECTION DU PROBLÈME DE CLÉ ---
+            
+            // Au lieu d'une clé aléatoire, on doit générer la clé EXACTEMENT 
+            // comme le fait AuthenticationManager (basée sur l'ID utilisateur)
+            // Sinon, on ne pourra jamais déchiffrer.
+            byte[] encryptionKey = new byte[16];
+            byte[] idBytes = demoUserId.getBytes();
+            // On remplit les 16 octets avec l'ID utilisateur (padding avec des 0)
+            System.arraycopy(idBytes, 0, encryptionKey, 0, Math.min(idBytes.length, 16));
+
+            // On chiffre une fausse "clé privée" (le secret) avec cette clé de chiffrement
             String encryptedPrivateKey = AES128CBCEncryptor.encrypt(
-                "PRIVATE_KEY_" + demoUserId, privateKey);
+                "PRIVATE_KEY_" + demoUserId, encryptionKey); // On utilise encryptionKey ici
+            
+            // -------------------------------------
             
             // Créer le hash du PIN
             String pinHash = PINManager.hashPIN(demoPin);
@@ -107,8 +115,13 @@ public class BadgeAccessControlApp {
         String pin = scanner.nextLine().trim();
         
         try {
-            byte[] privateKeyBytes = CryptographyUtils.generateKey();
-            Session session = AuthenticationManager.authenticate(user, pin, privateKeyBytes);
+            // CORRECTION ICI : 
+            // On ne génère pas une nouvelle clé aléatoire.
+            // On récupère la clé chiffrée stockée dans le profil de l'utilisateur (simulation de lecture carte/badge)
+            String storedEncryptedKey = user.getEncryptedPrivateKey();
+            
+            // La méthode authenticate attend un byte[], on convertit donc notre String
+            Session session = AuthenticationManager.authenticate(user, pin, storedEncryptedKey.getBytes());
             
             if (session != null) {
                 System.out.println("✓ Authentification réussie!");

@@ -2,9 +2,13 @@ package com.access.control.session;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
+import javax.crypto.SecretKey;
+import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-
 /**
  * Gestionnaire des sessions actives.
  * Crée, valide et gère le cycle de vie des sessions.
@@ -67,13 +71,17 @@ public class SessionManager {
      * Génère un JWT pour la session.
      */
     private static String generateJWT(String userId, String sessionId) {
+        // 1. On transforme la String en une vraie clé cryptographique
+        SecretKey key = Keys.hmacShaKeyFor(SessionConfig.JWT_SECRET_KEY.getBytes(StandardCharsets.UTF_8));
+
         return Jwts.builder()
             .claim(SessionConfig.CLAIM_USER_ID, userId)
             .claim(SessionConfig.CLAIM_SESSION_ID, sessionId)
-            .issuedAt(new Date())
-            .expiration(new Date(System.currentTimeMillis() + 
+            .setIssuedAt(new Date())
+            .setExpiration(new Date(System.currentTimeMillis() + 
                 SessionConfig.SESSION_TIMEOUT_INACTIVITY_MINUTES * 60 * 1000))
-            .signWith(SignatureAlgorithm.HS256, SessionConfig.JWT_SECRET_KEY)
+            // 2. On signe avec l'objet Key et non la String
+            .signWith(key, SignatureAlgorithm.HS256)
             .compact();
     }
 }
